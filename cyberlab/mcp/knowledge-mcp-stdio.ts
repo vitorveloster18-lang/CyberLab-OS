@@ -23,6 +23,7 @@ import path from "node:path"
 import { redactSensitiveContent } from "../evidence/provenance.js"
 import {
   CyberLabKnowledgeEngine,
+  type CoverageEntry,
   type ExternalReferenceRecord,
   type InvestigationExperimentRecord,
   type InvestigationHypothesis,
@@ -188,6 +189,24 @@ const KNOWLEDGE_TOOLS = [
         hypotheses: { type: "array", items: { type: "object" } },
         experiments: { type: "array", items: { type: "object" } },
         negativeResults: { type: "array", items: { type: "string" } },
+        coverage: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              surface: { type: "string" },
+              riskArea: { type: "string" },
+              outcome: {
+                type: "string",
+                enum: ["reported", "no_issue_found", "ruled_out", "not_applicable", "needs_follow_up"],
+              },
+              evidenceId: { type: "string" },
+              reason: { type: "string" },
+              recordedAt: { type: "string" },
+            },
+            required: ["surface", "riskArea", "outcome"],
+          },
+        },
         decisions: { type: "array", items: { type: "string" } },
         externalReferences: { type: "array", items: { type: "object" } },
         openQuestions: { type: "array", items: { type: "string" } },
@@ -352,7 +371,51 @@ function handleToolCall(
                 h.status === "inconclusive"
                   ? h.status
                   : "proposed",
+              // Ciclo de vida: fechar exige closeReason; reabrir exige
+              // newEvidence + reopenReason (disciplina anti-beco-sem-saída).
+              ...(typeof h.closeReason === "string" && h.closeReason ? { closeReason: h.closeReason } : {}),
+              ...(typeof h.newEvidence === "string" && h.newEvidence ? { newEvidence: h.newEvidence } : {}),
+              ...(typeof h.reopenReason === "string" && h.reopenReason ? { reopenReason: h.reopenReason } : {}),
               updatedAt: nowIso,
+            }),
+          )
+        : undefined
+
+      if (Array.isArray(callArgs.coverage)) {
+        for (const value of callArgs.coverage) {
+          const c = value as Record<string, unknown> | null
+          if (!c || typeof c !== "object" ||
+              typeof c.surface !== "string" || !c.surface.trim() ||
+              typeof c.riskArea !== "string" || !c.riskArea.trim() ||
+              !["reported", "no_issue_found", "ruled_out", "not_applicable", "needs_follow_up"].includes(String(c.outcome))) {
+            throw new Error("coverage exige surface, riskArea e outcome válido")
+          }
+          if (["reported", "no_issue_found"].includes(String(c.outcome)) &&
+              (typeof c.evidenceId !== "string" || !c.evidenceId.trim())) {
+            throw new Error("coverage reported/no_issue_found exige evidenceId")
+          }
+          if (["ruled_out", "not_applicable"].includes(String(c.outcome)) &&
+              (typeof c.reason !== "string" || !c.reason.trim())) {
+            throw new Error("coverage ruled_out/not_applicable exige reason")
+          }
+        }
+      }
+
+      const coverage = Array.isArray(callArgs.coverage)
+        ? (callArgs.coverage as Array<Record<string, unknown>>).map(
+            (c): CoverageEntry => ({
+              surface: String(c.surface ?? ""),
+              riskArea: String(c.riskArea ?? ""),
+              outcome:
+                c.outcome === "no_issue_found" ||
+                c.outcome === "ruled_out" ||
+                c.outcome === "not_applicable" ||
+                c.outcome === "needs_follow_up"
+                  ? c.outcome
+                  : "reported",
+              ...(typeof c.evidenceId === "string" && c.evidenceId ? { evidenceId: c.evidenceId } : {}),
+              ...(typeof c.reason === "string" && c.reason ? { reason: c.reason } : {}),
+              recordedAt: nowIso,
             }),
           )
         : undefined
@@ -414,6 +477,7 @@ function handleToolCall(
         hypotheses,
         experiments,
         negativeResults: toStrArr(callArgs.negativeResults),
+        coverage,
         decisions: toStrArr(callArgs.decisions),
         externalReferences,
         openQuestions: toStrArr(callArgs.openQuestions),

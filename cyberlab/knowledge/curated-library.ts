@@ -66,7 +66,33 @@ export interface InvestigationHypothesis {
   evidenceNeeded: string
   alternativeExplanations: string[]
   status: "proposed" | "testing" | "supported" | "refuted" | "inconclusive"
+  /**
+   * Disciplina de ciclo de vida (inspirada no ARTEX): fechar uma hipótese
+   * exige o motivo; reabrir uma hipótese fechada exige evidência nova E o
+   * motivo da reabertura. Sem isto o agente repete becos sem saída.
+   */
+  closeReason?: string
+  newEvidence?: string
+  reopenReason?: string
   updatedAt: string
+}
+
+/**
+ * Entrada do coverage ledger: o que foi examinado, por superfície e classe
+ * de risco, INCLUINDO resultados negativos. Sem isto, "não achei nada" e
+ * "não testei" são indistinguíveis — e o agente repete testes já feitos.
+ */
+export interface CoverageEntry {
+  /** O que foi examinado: URL, endpoint, parâmetro, host ou feature. */
+  surface: string
+  /** Classe de risco: sqli, xss, idor, ssrf, auth, etc. */
+  riskArea: string
+  outcome: "reported" | "no_issue_found" | "ruled_out" | "not_applicable" | "needs_follow_up"
+  /** Obrigatório para no_issue_found: a evidência que mostra o teste. */
+  evidenceId?: string
+  /** Obrigatório para ruled_out/not_applicable: por que não se aplica. */
+  reason?: string
+  recordedAt: string
 }
 
 export interface InvestigationExperimentRecord {
@@ -105,6 +131,8 @@ export interface InvestigationSessionMemory {
   hypotheses: InvestigationHypothesis[]
   experiments: InvestigationExperimentRecord[]
   negativeResults: string[]
+  /** Coverage ledger estruturado (superfície × classe de risco × resultado). */
+  coverage: CoverageEntry[]
   decisions: string[]
   externalReferences: ExternalReferenceRecord[]
   openQuestions: string[]
@@ -2987,7 +3015,8 @@ export class CyberLabKnowledgeEngine {
     const jsonPath = this.getInvestigationJsonPath(safeId)
     if (existsSync(jsonPath)) {
       try {
-        return JSON.parse(readFileSync(jsonPath, "utf8")) as InvestigationSessionMemory
+        const memory = JSON.parse(readFileSync(jsonPath, "utf8")) as InvestigationSessionMemory
+        return { ...memory, coverage: memory.coverage ?? [] }
       } catch {
         // Fall through to default
       }
@@ -3007,6 +3036,7 @@ export class CyberLabKnowledgeEngine {
       hypotheses: [],
       experiments: [],
       negativeResults: [],
+      coverage: [],
       decisions: [],
       externalReferences: [],
       openQuestions: [],
@@ -3037,6 +3067,7 @@ export class CyberLabKnowledgeEngine {
       hypotheses: patch.hypotheses ?? current.hypotheses,
       experiments: patch.experiments ?? current.experiments,
       negativeResults: patch.negativeResults ?? current.negativeResults,
+      coverage: patch.coverage ?? current.coverage ?? [],
       decisions: patch.decisions ?? current.decisions,
       externalReferences: patch.externalReferences ?? current.externalReferences,
       openQuestions: patch.openQuestions ?? current.openQuestions,
@@ -3085,7 +3116,9 @@ export class CyberLabKnowledgeEngine {
         ...(merged.hypotheses.length > 0
           ? merged.hypotheses.map(
               (h) =>
-                `- **[${h.status.toUpperCase()}] ${h.id} — ${h.title}**: Esperado: ${h.expectedBehavior} | Suspeito: ${h.suspectedBehavior} | Pressuposto frágil: ${h.fragileAssumption} | Evidência necessária: ${h.evidenceNeeded}`,
+                `- **[${h.status.toUpperCase()}] ${h.id} — ${h.title}**: Esperado: ${h.expectedBehavior} | Suspeito: ${h.suspectedBehavior} | Pressuposto frágil: ${h.fragileAssumption} | Evidência necessária: ${h.evidenceNeeded}` +
+                (h.closeReason ? ` | Encerramento: ${h.closeReason}` : "") +
+                (h.reopenReason ? ` | Reabertura: ${h.reopenReason} | Nova evidência: ${h.newEvidence ?? "—"}` : ""),
             )
           : ["- *(Nenhuma hipótese registrada ainda)*"]),
         "",
@@ -3101,6 +3134,16 @@ export class CyberLabKnowledgeEngine {
         ...(merged.negativeResults.length > 0
           ? merged.negativeResults.map((n) => `- ${n}`)
           : ["- *(Nenhum resultado negativo registrado)*"]),
+        "",
+        "## Coverage Ledger (Superfície × Classe de Risco)",
+        ...((merged.coverage ?? []).length > 0
+          ? (merged.coverage ?? []).map(
+              (c) =>
+                `- **[${c.outcome}]** ${c.surface} × ${c.riskArea}` +
+                (c.evidenceId ? ` (evidência: ${c.evidenceId})` : "") +
+                (c.reason ? ` — ${c.reason}` : ""),
+            )
+          : ["- *(Nenhuma cobertura registrada ainda)*"]),
         "",
         "## Próximos Passos & Questões Pendentes",
         ...(merged.openQuestions.map((q) => `- [ ] Dúvida: ${q}`)),
