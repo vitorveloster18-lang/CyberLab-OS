@@ -340,3 +340,9 @@ IDs abaixo pertencem ao ambiente Kali e **não são garantidos em outro clone**.
 - [Política de licenças](docs/LICENSE_POLICY.md)
 
 **Direção do projeto:** humano define intenção, autorização e tolerância ao risco; IA conduz experimentos controlados; evidências sustentam conclusões. Melhorar critério, auditabilidade e previsibilidade antes de aumentar volume ou liberdade de execução.
+
+### Reforço de fronteiras de confiança após a Fase 1
+
+As branches antigas `arena/ce70b843-cyberlab-os` e `orch-guard-fix` foram removidas após conferir integração; permanecem `main` e `arena/e9b86bbe-cyberlab-os`.
+
+O orquestrador e os seis especialistas receberam regras compartilhadas contra promoção de conteúdo externo a autorização. Relatórios concluídos de subagentes têm aviso de proveniência e apresentação JSON, preservando o texto original. Nenhuma ferramenta ou permissão foi retirada. Isso é defesa em profundidade orientada ao modelo, **não proteção determinística contra prompt injection**. Testes locais verificam apresentação/preservação; resistência comportamental ainda exige ensaio controlado. Veja [modelo de ameaça e limites](docs/PROMPT_INJECTION_DEFENSE.md).

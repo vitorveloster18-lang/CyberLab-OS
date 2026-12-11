@@ -1,5 +1,7 @@
 export * as SubagentTool from "./subagent.js"
 
+import { presentSubagentReport } from "./source-trust.js"
+
 import { ToolFailure } from "@opencode/ai/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import type { SessionHooks } from "@opencode/plugin/effect/session"
@@ -309,7 +311,7 @@ export const Plugin = {
                 output,
                 content:
                   output.status === "completed"
-                    ? `<subagent sessionID="${output.sessionID}" state="completed">\n${output.output}\n</subagent>`
+                    ? presentSubagentReport(output.sessionID, output.output)
                     : output.output,
                 metadata: { sessionID: output.sessionID, status: output.status },
               })),
