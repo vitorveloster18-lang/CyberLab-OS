@@ -1,0 +1,593 @@
+{
+  "generatedAt": "2026-12-23T02:47:29Z",
+  "skills": [
+    {
+      "id": "apk-redteam-pipeline",
+      "path": ".opencode/skills/apk-redteam-pipeline",
+      "state": "rascunho",
+      "batch": "mobile",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "bb-local-toolkit",
+      "path": ".opencode/skills/bb-local-toolkit",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "bb-methodology",
+      "path": ".opencode/skills/bb-methodology",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "bug-bounty",
+      "path": ".opencode/skills/bug-bounty",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "bugcrowd-reporting",
+      "path": ".opencode/skills/bugcrowd-reporting",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "cloud-iam-deep",
+      "path": ".opencode/skills/cloud-iam-deep",
+      "state": "rascunho",
+      "batch": "cloud",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "enterprise-vpn-attack",
+      "path": ".opencode/skills/enterprise-vpn-attack",
+      "state": "rascunho",
+      "batch": "cloud",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "evidence-hygiene",
+      "path": ".opencode/skills/evidence-hygiene",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "exploit-completion",
+      "path": ".opencode/skills/exploit-completion",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-api-misconfig",
+      "path": ".opencode/skills/hunt-api-misconfig",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-aspnet",
+      "path": ".opencode/skills/hunt-aspnet",
+      "state": "rascunho",
+      "batch": "ad-identidade",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-ato",
+      "path": ".opencode/skills/hunt-ato",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-auth-bypass",
+      "path": ".opencode/skills/hunt-auth-bypass",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-brute-force",
+      "path": ".opencode/skills/hunt-brute-force",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-business-logic",
+      "path": ".opencode/skills/hunt-business-logic",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-cache-poison",
+      "path": ".opencode/skills/hunt-cache-poison",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-captcha-bypass",
+      "path": ".opencode/skills/hunt-captcha-bypass",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-cicd",
+      "path": ".opencode/skills/hunt-cicd",
+      "state": "rascunho",
+      "batch": "cloud",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-clickjacking",
+      "path": ".opencode/skills/hunt-clickjacking",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-cloud-misconfig",
+      "path": ".opencode/skills/hunt-cloud-misconfig",
+      "state": "rascunho",
+      "batch": "cloud",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-cors",
+      "path": ".opencode/skills/hunt-cors",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-csrf",
+      "path": ".opencode/skills/hunt-csrf",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-deserialization",
+      "path": ".opencode/skills/hunt-deserialization",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-dispatch",
+      "path": ".opencode/skills/hunt-dispatch",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-dom",
+      "path": ".opencode/skills/hunt-dom",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-exceptional-conditions",
+      "path": ".opencode/skills/hunt-exceptional-conditions",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-file-upload",
+      "path": ".opencode/skills/hunt-file-upload",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-fintech-graphql",
+      "path": ".opencode/skills/hunt-fintech-graphql",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-forgot-password",
+      "path": ".opencode/skills/hunt-forgot-password",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-graphql",
+      "path": ".opencode/skills/hunt-graphql",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-grpc",
+      "path": ".opencode/skills/hunt-grpc",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-host-header",
+      "path": ".opencode/skills/hunt-host-header",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-html-injection",
+      "path": ".opencode/skills/hunt-html-injection",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-http-smuggling",
+      "path": ".opencode/skills/hunt-http-smuggling",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-idor",
+      "path": ".opencode/skills/hunt-idor",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-jwt-crypto",
+      "path": ".opencode/skills/hunt-jwt-crypto",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-k8s",
+      "path": ".opencode/skills/hunt-k8s",
+      "state": "rascunho",
+      "batch": "cloud",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-laravel",
+      "path": ".opencode/skills/hunt-laravel",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-ldap",
+      "path": ".opencode/skills/hunt-ldap",
+      "state": "rascunho",
+      "batch": "ad-identidade",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-lfi",
+      "path": ".opencode/skills/hunt-lfi",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-llm-ai",
+      "path": ".opencode/skills/hunt-llm-ai",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-mfa-bypass",
+      "path": ".opencode/skills/hunt-mfa-bypass",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-misc",
+      "path": ".opencode/skills/hunt-misc",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-nextjs",
+      "path": ".opencode/skills/hunt-nextjs",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-nodejs",
+      "path": ".opencode/skills/hunt-nodejs",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-nosqli",
+      "path": ".opencode/skills/hunt-nosqli",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-ntlm-info",
+      "path": ".opencode/skills/hunt-ntlm-info",
+      "state": "rascunho",
+      "batch": "ad-identidade",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-oauth",
+      "path": ".opencode/skills/hunt-oauth",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-open-redirect",
+      "path": ".opencode/skills/hunt-open-redirect",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-race-condition",
+      "path": ".opencode/skills/hunt-race-condition",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-rag-vector",
+      "path": ".opencode/skills/hunt-rag-vector",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-rce",
+      "path": ".opencode/skills/hunt-rce",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-saml",
+      "path": ".opencode/skills/hunt-saml",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-session",
+      "path": ".opencode/skills/hunt-session",
+      "state": "rascunho",
+      "batch": "hunt-auth",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-shadow-api",
+      "path": ".opencode/skills/hunt-shadow-api",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-sharepoint",
+      "path": ".opencode/skills/hunt-sharepoint",
+      "state": "rascunho",
+      "batch": "ad-identidade",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-source-leak",
+      "path": ".opencode/skills/hunt-source-leak",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-spa-api",
+      "path": ".opencode/skills/hunt-spa-api",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-springboot",
+      "path": ".opencode/skills/hunt-springboot",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-sqli",
+      "path": ".opencode/skills/hunt-sqli",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-ssrf",
+      "path": ".opencode/skills/hunt-ssrf",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-ssti",
+      "path": ".opencode/skills/hunt-ssti",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-subdomain",
+      "path": ".opencode/skills/hunt-subdomain",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-tls-network",
+      "path": ".opencode/skills/hunt-tls-network",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-websocket",
+      "path": ".opencode/skills/hunt-websocket",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-xss",
+      "path": ".opencode/skills/hunt-xss",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "hunt-xxe",
+      "path": ".opencode/skills/hunt-xxe",
+      "state": "rascunho",
+      "batch": "hunt-web",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "ios-redteam-pipeline",
+      "path": ".opencode/skills/ios-redteam-pipeline",
+      "state": "rascunho",
+      "batch": "mobile",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "m365-entra-attack",
+      "path": ".opencode/skills/m365-entra-attack",
+      "state": "rascunho",
+      "batch": "ad-identidade",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "meme-coin-audit",
+      "path": ".opencode/skills/meme-coin-audit",
+      "state": "rascunho",
+      "batch": "web3",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "mid-engagement-ir-detection",
+      "path": ".opencode/skills/mid-engagement-ir-detection",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "offensive-osint",
+      "path": ".opencode/skills/offensive-osint",
+      "state": "rascunho",
+      "batch": "recon-osint",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "okta-attack",
+      "path": ".opencode/skills/okta-attack",
+      "state": "rascunho",
+      "batch": "ad-identidade",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "osint-methodology",
+      "path": ".opencode/skills/osint-methodology",
+      "state": "rascunho",
+      "batch": "recon-osint",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "recon-scope-triage",
+      "path": ".opencode/skills/recon-scope-triage",
+      "state": "rascunho",
+      "batch": "recon-osint",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "redteam-mindset",
+      "path": ".opencode/skills/redteam-mindset",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "redteam-report-template",
+      "path": ".opencode/skills/redteam-report-template",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "report-writing",
+      "path": ".opencode/skills/report-writing",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "security-arsenal",
+      "path": ".opencode/skills/security-arsenal",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "supply-chain-attack-recon",
+      "path": ".opencode/skills/supply-chain-attack-recon",
+      "state": "rascunho",
+      "batch": "cloud",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "triage-validation",
+      "path": ".opencode/skills/triage-validation",
+      "state": "rascunho",
+      "batch": "metodologia-report",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "vmware-vcenter-attack",
+      "path": ".opencode/skills/vmware-vcenter-attack",
+      "state": "rascunho",
+      "batch": "cloud",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "web2-recon",
+      "path": ".opencode/skills/web2-recon",
+      "state": "rascunho",
+      "batch": "recon-osint",
+      "grantsExecutionPrivileges": false
+    },
+    {
+      "id": "web3-audit",
+      "path": ".opencode/skills/web3-audit",
+      "state": "rascunho",
+      "batch": "web3",
+      "grantsExecutionPrivileges": false
+    }
+  ]
+}
