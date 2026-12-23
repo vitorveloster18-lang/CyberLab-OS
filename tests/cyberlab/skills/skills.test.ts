@@ -24,6 +24,7 @@ describe("CyberLab Native Skills & Policy Separation", () => {
       "digital-forensics",
       "evidence-review",
       "incident-response",
+      "interactive-sessions",
       "mobile-forensics",
       "network-assessment",
       "network-recon",
