@@ -90,15 +90,44 @@ e o status de redação — é isso que sustenta a Fase I (documentação reprod
 
 > **Review de findings no terminal:** `findings --review` registra a decisão
 > (`accept` | `reject` | `needs_more_evidence`) com revisor e notas. Sem isto o
-> finding ficava `unreviewed` para sempre no fluxo só-terminal. O finding
-> `find-3f35f19d-5af1-48df-b6d8-623ab87c647d` (bypass do scope guard) foi
-> confirmado por inspeção de código + probe do Orchestrator e remediado no
-> commit `b56fe5b` (fail closed + IPv6/IP decimal/hex). Registre o review com:
+> finding ficava `unreviewed` para sempre no fluxo só-terminal.
+>
+> Em 22/12/2026 os três findings `unreviewed` foram revisados com controles
+> negativos locais, sem egress, decisão `accept` (`confirmed`) por
+> `evidence-reviewer-agent`, e remediados. O controle negativo atualizado com
+> os mesmos shims está em
+> `/tmp/opencode/reconcile-2026-12-22/negative-controls.txt`
+> (sha256 `b0b139283f0ba50c48a8dcbb645d187de24f2e2d9958b07fa343f4657dc456e6`,
+> 32/32 checagens). O banco local (`bun run cyberlab findings`), este playbook
+> e o código concordam:
+>
+> - `find-3f35f19d-5af1-48df-b6d8-623ab87c647d` (HIGH — bypass do scope guard
+>   por `-iL/-l`, IPv4 decimal/hex e IPv6): **confirmado e REMEDIADO** nos commits
+>   `b56fe5b` e `59288c6` (fail closed + normalização IPv4/IPv6/CIDR + leitura de
+>   listas).
+> - `find-b0790c6d-837f-4299-b622-67870d7a37a7` (HIGH — ferramentas de rede fora
+>   de `NETWORK_TOOLS`): **confirmado e REMEDIADO** no commit `80a0370`.
+>   Política fail-closed: binário fora da allowlist local conhecida/máquina de
+>   rede reconhecida é recusado antes do spawn; `NETWORK_TOOLS` ampliado e
+>   extratores dedicados para `socat` (`TCP/UDP/OPENSSL/PROXY/SOCKS`),
+>   `wfuzz -z file`, `dalfox file`, `msfconsole` (`RHOSTS/RHOST`, `-x`, `-r`) e
+>   `impacket-*` (`user@host`, `-target-ip`/`-dc-ip` inline), com recusa de lista
+>   ilegível.
+> - `find-32210085-48ec-4547-a6a7-79ffdfd251f2` (LOW — interpretador com arquivo
+>   de script `bash/python3/node`): **confirmado e REMEDIADO** no commit `80a0370`.
+>   Interpretadores (`bash`/`python3`/`node` e afins) com arquivo de script ou
+>   código são recusados como não inspecionáveis (fail-closed), inclusive dentro
+>   de `sh -c`; o payload de `sh -c` continua inspecionado recursivamente com
+>   allowlist e escopo.
+>
+> Regressão: `tests/cyberlab/guard/native-run.test.ts` 41/41 e suíte CyberLab
+> completa 227/227.
+>
+> Formato do comando de review:
 >
 > ```bash
-> bun run cyberlab findings --review find-3f35f19d-5af1-48df-b6d8-623ab87c647d \
->   --decision accept --by evidence-reviewer-agent \
->   --notes "Bypass confirmado; remediado em b56fe5b (fail closed + IPv6/decimal/hex)"
+> bun run cyberlab findings --review <id> --decision accept \
+>   --by evidence-reviewer-agent --notes "evidência + commit/status"
 > ```
 
 ---

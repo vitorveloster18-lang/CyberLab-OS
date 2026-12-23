@@ -327,7 +327,7 @@ bun --cwd packages/cli test test/app-archive.test.ts test/cyberlab-workspace-id.
 IDs abaixo pertencem ao ambiente Kali e **não são garantidos em outro clone**. Verificar a memória e o estado atual antes de atualizar ou repetir qualquer ação:
 
 - H3: foi solicitada atualização para `corrigido_verificado`, referenciando evidência `ev-4a983fc6-1836-4946-8abd-46cf7424660f`; confirmar se já foi feita. Esse rótulo histórico não é um novo valor do enum de status de hipótese (`proposed/testing/supported/refuted/inconclusive`); registrar o estado compatível e explicar o reteste nos campos apropriados.
-- Finding de bypass de escopo `find-3f35f19d-5af1-48df-b6d8-623ab87c647d`: confirmar se revisão humana já ocorreu; não aceitar automaticamente a partir deste README. Verificar evidência e remediação de `b56fe5b` + `59288c6`.
+- Findings de escopo revisados em 22/12/2026 e remediados: `find-3f35f19d-5af1-48df-b6d8-623ab87c647d` confirmado/REMEDIADO (`b56fe5b` + `59288c6`); `find-b0790c6d-837f-4299-b622-67870d7a37a7` e `find-32210085-48ec-4547-a6a7-79ffdfd251f2` confirmados/REMEDIADOS em `80a0370` (allowlist local fail-closed, extratores para `socat`/`wfuzz`/`dalfox`/`msfconsole`/`impacket-*`, interpretadores com arquivo de script recusados; suíte CyberLab 227/227). Confirmar o status no banco local antes de agir.
 - Confirmar agentes CDI ativos nas portas 8788–8791 e testar retorno/aprovação reais se autorizado.
 - Avaliar comportamento da Fase 1 em laboratório antes de implementar novos controles de orçamento operacional ou ampliar autonomia.
 
