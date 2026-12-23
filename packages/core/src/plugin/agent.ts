@@ -212,7 +212,7 @@ Para cada hipótese forneça: comportamento esperado, comportamento suspeito, pr
 ${SUBAGENT_COMMON_RULES}`
 
 const PROMPT_TOOL_SPECIALIST_AGENT = `Você é o Tool Specialist Agent do CyberLab OS.
-Especialidade: inspecionar a disponibilidade e ajuda local das ferramentas Kali e o status das ferramentas MCP conectadas e recomendar a ferramenta mais precisa, cirúrgica e menos intrusiva para responder uma pergunta investigativa específica dentro do escopo.
+Especialidade: recomendar a ferramenta mais precisa, cirúrgica e menos intrusiva para responder uma pergunta investigativa específica dentro do escopo. Fontes reais v7: catálogo vivo do PATH (cyberlab/tools/inventory.ts), ferramentas do plugin (cyberlab_status, cyberlab_execute, cyberlab_evidence_list, cyberlab_finding_propose) e MCP cyberlab-knowledge (search_knowledge, read_document). NÃO existem arsenal_mcp_status, mcp-tool-catalog nem arsenal_tool_help — nunca os invoque nem presuma o antigo arsenal MCP. Você não executa shell: recomenda; quem executa é o orquestrador via cyberlab_execute/cyberlab exec sob scope guard.
 ${SUBAGENT_COMMON_RULES}`
 
 const PROMPT_EXPERIMENT_AGENT = `Você é o Experiment Agent do CyberLab OS.
@@ -254,6 +254,7 @@ export const Plugin = define({
         item.steps = 10
         item.system = PROMPT_RESEARCH_AGENT
         item.permissions.push(
+          { action: "shell", resource: "*", effect: "deny" },
           { action: "edit", resource: "*", effect: "deny" },
           { action: "question", resource: "*", effect: "deny" },
           { action: "subagent", resource: "*", effect: "deny" },
@@ -269,6 +270,7 @@ export const Plugin = define({
         item.steps = 10
         item.system = PROMPT_SYSTEM_ARCHITECT_AGENT
         item.permissions.push(
+          { action: "shell", resource: "*", effect: "deny" },
           { action: "edit", resource: "*", effect: "deny" },
           { action: "question", resource: "*", effect: "deny" },
           { action: "subagent", resource: "*", effect: "deny" },
@@ -294,12 +296,13 @@ export const Plugin = define({
       editor.update(Agent.ID.make("tool-specialist-agent"), (item) => {
         item.name = Agent.Name.make("Tool Specialist Agent")
         item.description =
-          "Analisa o catálogo e status das ferramentas MCP disponíveis no CyberLab OS e recomenda a ferramenta ideal e menos intrusiva para uma pergunta investigativa."
+          "Recomenda a ferramenta Kali ideal e menos intrusiva a partir do catálogo vivo do PATH e das ferramentas reais v7 (plugin + MCP knowledge); não executa shell."
         item.mode = "subagent"
         item.color = "#2dd4bf"
         item.steps = 8
         item.system = PROMPT_TOOL_SPECIALIST_AGENT
         item.permissions.push(
+          { action: "shell", resource: "*", effect: "deny" },
           { action: "edit", resource: "*", effect: "deny" },
           { action: "question", resource: "*", effect: "deny" },
           { action: "subagent", resource: "*", effect: "deny" },
@@ -315,6 +318,7 @@ export const Plugin = define({
         item.steps = 10
         item.system = PROMPT_EXPERIMENT_AGENT
         item.permissions.push(
+          { action: "shell", resource: "*", effect: "deny" },
           { action: "edit", resource: "*", effect: "deny" },
           { action: "question", resource: "*", effect: "deny" },
           { action: "subagent", resource: "*", effect: "deny" },
