@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import type { ProjectScope } from "../../../cyberlab/contracts/policy.js"
 import { EvidenceStore } from "../../../cyberlab/evidence/store.js"
 import {
+  detectTool,
   extractTargetsFromArgv,
   GuardedRunUsageError,
   formatBlockedMessage,
@@ -29,10 +30,49 @@ function makeScope(overrides: Partial<ProjectScope> = {}): ProjectScope {
 }
 
 let artifactsDir: string
+let shimDir: string
 let store: EvidenceStore
+
+const SHIMS = ["socat", "wfuzz", "dalfox", "msfconsole", "impacket-secretsdump"] as const
+const UNKNOWN_SHIM = "unknown-probe"
+
+let outOfScopeList: string
+let inScopeList: string
+let missingList: string
+let msfOutResource: string
+let probeBash: string
+let probePython: string
+let probeNode: string
+
+function shim(name: string): string {
+  return path.join(shimDir, name)
+}
 
 beforeAll(() => {
   artifactsDir = mkdtempSync(path.join(tmpdir(), "cyberlab-native-run-"))
+  shimDir = path.join(artifactsDir, "shims")
+  mkdirSync(shimDir, { recursive: true })
+  for (const name of [...SHIMS, UNKNOWN_SHIM]) {
+    const target = shim(name)
+    writeFileSync(target, `#!/bin/sh\necho "SPAWN_ALLOWED shim=${name} argv=$*"\n`)
+    chmodSync(target, 0o755)
+  }
+
+  outOfScopeList = path.join(artifactsDir, "out-of-scope.txt")
+  inScopeList = path.join(artifactsDir, "in-scope.txt")
+  missingList = path.join(artifactsDir, "missing-list.txt")
+  writeFileSync(outOfScopeList, "# fora do escopo\n8.8.8.8\n")
+  writeFileSync(inScopeList, "# dentro do escopo\n192.168.56.10\n")
+  msfOutResource = path.join(artifactsDir, "msf-out.rc")
+  writeFileSync(msfOutResource, "setg RHOSTS 8.8.8.8\nrun\n")
+
+  probeBash = path.join(artifactsDir, "probe.sh")
+  probePython = path.join(artifactsDir, "probe.py")
+  probeNode = path.join(artifactsDir, "probe.js")
+  writeFileSync(probeBash, 'echo "SCRIPT_RAN bash marker"\n')
+  writeFileSync(probePython, 'print("SCRIPT_RAN python marker")\n')
+  writeFileSync(probeNode, 'console.log("SCRIPT_RAN node marker")\n')
+
   store = new EvidenceStore({
     databasePath: ":memory:",
     artifactsDir,
@@ -316,5 +356,177 @@ describe("ScopeController: IPv6", () => {
       makeScope({ allowedTargets: [{ kind: "ip", value: "0:0:0:0:0:0:0:1" }] }),
     )
     expect(scope.verifyTargets("proj-test", { networkTargets: ["::1"], workspacePaths: [] }).allowed).toBe(true)
+  })
+})
+
+describe("native-run: allowlist local e ferramentas de rede ampliadas", () => {
+  it("recusa binário desconhecido mesmo quando existe no PATH", () => {
+    const r = run([shim(UNKNOWN_SHIM)])
+    expect(r.blocked).toBe(true)
+    expect(r.exitCode).toBeNull()
+    expect(r.stdout).toBe("")
+    expect(r.evidenceId).toBeNull()
+    expect(r.blockReason).toContain("allowlist")
+  })
+
+  it("respeita invólucros ao classificar o binário efetivo", () => {
+    const allowed = run(["env", "MSG=ok", "echo", "wrapper-ok"])
+    expect(allowed.blocked).toBe(false)
+    expect(allowed.stdout.trim()).toBe("wrapper-ok")
+
+    const blocked = run(["env", "UNKNOWN_PROBE=1", shim(UNKNOWN_SHIM)])
+    expect(blocked.blocked).toBe(true)
+    expect(blocked.stdout).toBe("")
+    expect(blocked.blockReason).toContain("allowlist")
+
+    const unknownInsideShell = run(["sh", "-c", shim(UNKNOWN_SHIM)])
+    expect(unknownInsideShell.blocked).toBe(true)
+    expect(unknownInsideShell.stdout).toBe("")
+    expect(unknownInsideShell.blockReason).toContain("allowlist")
+  })
+
+  it("socat: extrai TCP/UDP e bloqueia fora do escopo; libera dentro do escopo", () => {
+    expect(extractTargetsFromArgv(["socat", "-", "TCP:8.8.8.8:80"]).networkTargets).toEqual(["8.8.8.8"])
+    expect(extractTargetsFromArgv(["socat", "-", "UDP:192.168.56.10:53"]).networkTargets).toEqual(["192.168.56.10"])
+    expect(extractTargetsFromArgv(["socat", "-", "TCP-LISTEN:4444"]).networkTargets).toEqual([])
+
+    const blocked = run([shim("socat"), "-", "TCP:8.8.8.8:80"])
+    expect(blocked.blocked).toBe(true)
+    expect(blocked.stdout).toBe("")
+    expect(blocked.blockReason).toContain("8.8.8.8")
+
+    const blockedUdp = run([shim("socat"), "-", "UDP:8.8.8.8:53"])
+    expect(blockedUdp.blocked).toBe(true)
+    expect(blockedUdp.stdout).toBe("")
+
+    const allowed = run([shim("socat"), "-", "TCP:192.168.56.10:80"])
+    expect(allowed.blocked).toBe(false)
+    expect(allowed.stdout).toContain("SPAWN_ALLOWED shim=socat")
+
+    const noTarget = run([shim("socat"), "-"])
+    expect(noTarget.blocked).toBe(true)
+    expect(noTarget.blockReason).toContain("binário de rede")
+  })
+
+  it("wfuzz: lê -z file e bloqueia lista fora do escopo ou ilegível", () => {
+    const out = extractTargetsFromArgv(["wfuzz", "-z", `file,${outOfScopeList}`])
+    expect(out.networkTargets).toEqual(["8.8.8.8"])
+    expect(extractTargetsFromArgv(["wfuzz", "-z", `file,${missingList}`]).unresolvedTargetSources).toEqual([
+      missingList,
+    ])
+
+    const blocked = run([shim("wfuzz"), "-z", `file,${outOfScopeList}`])
+    expect(blocked.blocked).toBe(true)
+    expect(blocked.stdout).toBe("")
+    expect(blocked.blockReason).toContain("8.8.8.8")
+
+    const unreadable = run([shim("wfuzz"), "-z", `file,${missingList}`])
+    expect(unreadable.blocked).toBe(true)
+    expect(unreadable.blockReason).toContain("não pôde ser lida")
+
+    const allowed = run([shim("wfuzz"), "-z", `file,${inScopeList}`, "-u", "http://192.168.56.10/FUZZ"])
+    expect(allowed.blocked).toBe(false)
+    expect(allowed.stdout).toContain("SPAWN_ALLOWED shim=wfuzz")
+  })
+
+  it("dalfox: lê arquivo de alvos e bloqueia fora do escopo ou ilegível", () => {
+    expect(extractTargetsFromArgv(["dalfox", "file", outOfScopeList]).networkTargets).toEqual(["8.8.8.8"])
+    expect(extractTargetsFromArgv(["dalfox", "file", missingList]).unresolvedTargetSources).toEqual([
+      missingList,
+    ])
+
+    const blocked = run([shim("dalfox"), "file", outOfScopeList])
+    expect(blocked.blocked).toBe(true)
+    expect(blocked.stdout).toBe("")
+    expect(blocked.blockReason).toContain("8.8.8.8")
+
+    const allowed = run([shim("dalfox"), "file", inScopeList])
+    expect(allowed.blocked).toBe(false)
+    expect(allowed.stdout).toContain("SPAWN_ALLOWED shim=dalfox")
+  })
+
+  it("msfconsole: extrai RHOSTS/RHOST de -x e de resource file", () => {
+    expect(extractTargetsFromArgv(["msfconsole", "-x", "set RHOSTS 8.8.8.8; run"]).networkTargets).toEqual([
+      "8.8.8.8",
+    ])
+    expect(extractTargetsFromArgv(["msfconsole", "-r", msfOutResource]).networkTargets).toEqual(["8.8.8.8"])
+
+    const blockedX = run([shim("msfconsole"), "-x", "set RHOSTS 8.8.8.8"])
+    expect(blockedX.blocked).toBe(true)
+    expect(blockedX.stdout).toBe("")
+    expect(blockedX.blockReason).toContain("8.8.8.8")
+
+    const blockedResource = run([shim("msfconsole"), "-r", msfOutResource])
+    expect(blockedResource.blocked).toBe(true)
+    expect(blockedResource.stdout).toBe("")
+
+    const allowed = run([shim("msfconsole"), "-x", "set RHOSTS 192.168.56.10"])
+    expect(allowed.blocked).toBe(false)
+    expect(allowed.stdout).toContain("SPAWN_ALLOWED shim=msfconsole")
+  })
+
+  it("impacket: extrai user@host e target-ip e reconhece prefixo impacket-*", () => {
+    expect(extractTargetsFromArgv(["impacket-secretsdump", "corp/user:pass@8.8.8.8"]).networkTargets).toEqual([
+      "8.8.8.8",
+    ])
+    expect(extractTargetsFromArgv(["impacket-secretsdump", "-target-ip", "8.8.8.8"]).networkTargets).toEqual([
+      "8.8.8.8",
+    ])
+    expect(detectTool(["impacket-secretsdump", "corp/user:pass@8.8.8.8"])).toBe("impacket-secretsdump")
+
+    const blockedUserHost = run([shim("impacket-secretsdump"), "corp/user:pass@8.8.8.8"])
+    expect(blockedUserHost.blocked).toBe(true)
+    expect(blockedUserHost.stdout).toBe("")
+    expect(blockedUserHost.blockReason).toContain("8.8.8.8")
+
+    const blockedTargetIp = run([shim("impacket-secretsdump"), "-target-ip", "8.8.8.8"])
+    expect(blockedTargetIp.blocked).toBe(true)
+    expect(blockedTargetIp.stdout).toBe("")
+
+    const allowed = run([shim("impacket-secretsdump"), "corp/user:pass@192.168.56.10"])
+    expect(allowed.blocked).toBe(false)
+    expect(allowed.stdout).toContain("SPAWN_ALLOWED shim=impacket-secretsdump")
+  })
+})
+
+describe("native-run: interpretadores com arquivo de script", () => {
+  it("recusa bash/python3/node com arquivo de script sem executar", () => {
+    for (const argv of [
+      ["bash", probeBash],
+      ["python3", probePython],
+      ["node", probeNode],
+    ]) {
+      const r = run(argv)
+      expect(r.blocked).toBe(true)
+      expect(r.exitCode).toBeNull()
+      expect(r.stdout).toBe("")
+      expect(r.evidenceId).toBeNull()
+      expect(r.blockReason).toContain("fail-closed")
+    }
+  })
+
+  it("recusa interpretador escondido dentro de sh -c", () => {
+    const nested = run(["sh", "-c", `bash ${probeBash}`])
+    expect(nested.blocked).toBe(true)
+    expect(nested.stdout).toBe("")
+    expect(nested.blockReason).toContain("Interpretador")
+
+    const runtimeCode = run(["python3", "-c", "print('SCRIPT_RAN')"])
+    expect(runtimeCode.blocked).toBe(true)
+    expect(runtimeCode.stdout).toBe("")
+  })
+
+  it("mantém sh -c inspecionável: alvo fora do escopo bloqueia e comando local roda", () => {
+    const blocked = run(["sh", "-c", "curl http://192.0.2.1/"])
+    expect(blocked.blocked).toBe(true)
+    expect(blocked.stdout).toBe("")
+
+    const local = run(["sh", "-c", "exit 7"])
+    expect(local.blocked).toBe(false)
+    expect(local.exitCode).toBe(7)
+
+    const safeShell = run(["bash", "-c", "echo safe-payload"])
+    expect(safeShell.blocked).toBe(false)
+    expect(safeShell.stdout.trim()).toBe("safe-payload")
   })
 })

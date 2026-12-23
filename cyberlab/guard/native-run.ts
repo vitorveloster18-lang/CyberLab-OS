@@ -50,6 +50,8 @@ export interface GuardedRunOptions {
   timeoutMs?: number
   /** Rótulo legível da ferramenta, para o título da evidência. */
   label?: string
+  /** Ambiente do processo filho. Padrão: herdado de `process.env`. */
+  env?: NodeJS.ProcessEnv
 }
 
 export interface GuardedRunResult {
@@ -125,12 +127,154 @@ const NETWORK_TOOLS = new Set([
   "katana",
   "zap",
   "zaproxy",
+  "socat",
+  "wfuzz",
+  "dalfox",
+  "msfconsole",
+  "impacket-secretsdump",
+  "arjun",
+  "evil-winrm",
+  "whatweb",
+  "sslscan",
+  "sslyze",
+  "testssl.sh",
+  "tlsx",
+  "cdncheck",
+  "asnmap",
+  "interactsh-client",
+  "gau",
+  "waybackurls",
+  "waymore",
+  "gospider",
+  "hakrawler",
+  "dnsrecon",
+  "dnsenum",
+  "fierce",
+  "theharvester",
+  "recon-ng",
+  "spiderfoot",
+  "dnsmap",
+  "responder",
+  "mitm6",
+  "patator",
+  "certipy",
+])
+
+/** Famílias de binários de rede reconhecidas por prefixo (ex.: impacket-*). */
+const NETWORK_TOOL_PREFIXES = ["impacket-"]
+
+/**
+ * Allowlist de binários locais conhecidos (não falam com a rede por si).
+ *
+ * A política é fail-closed: qualquer binário fora de NETWORK_TOOLS e fora
+ * desta allowlist é recusado antes do spawn, em vez de liberado por omissão.
+ */
+const LOCAL_TOOLS = new Set([
+  "echo",
+  "printf",
+  "cat",
+  "ls",
+  "pwd",
+  "whoami",
+  "id",
+  "uname",
+  "date",
+  "which",
+  "true",
+  "false",
+  "test",
+  "[",
+  "]",
+  "exit",
+  "cd",
+  "return",
+  "shift",
+  "set",
+  "unset",
+  "head",
+  "tail",
+  "wc",
+  "sort",
+  "uniq",
+  "cut",
+  "tr",
+  "grep",
+  "egrep",
+  "fgrep",
+  "sed",
+  "tee",
+  "sha256sum",
+  "sha1sum",
+  "md5sum",
+  "base64",
+  "xxd",
+  "hexdump",
+  "strings",
+  "file",
+  "stat",
+  "readlink",
+  "realpath",
+  "dirname",
+  "basename",
+  "diff",
+  "cmp",
+  "sleep",
+  "seq",
+  "yes",
+  "cp",
+  "mv",
+  "rm",
+  "mkdir",
+  "rmdir",
+  "touch",
+  "chmod",
+  "ln",
+  "gzip",
+  "gunzip",
+  "unzip",
+  "zip",
+  "jq",
+  "yq",
+  "semgrep",
+  "bandit",
+  "gitleaks",
+  "trufflehog",
+  "jadx",
+  "apktool",
+  "exiftool",
+  "binwalk",
+  "yara",
 ])
 
 /** Invólucros que precedem o binário real (`sudo nmap ...`). */
-const WRAPPER_COMMANDS = new Set(["sudo", "doas", "env", "nice", "ionice", "timeout", "time", "command", "stdbuf"])
+const WRAPPER_COMMANDS = new Set([
+  "sudo",
+  "doas",
+  "env",
+  "nice",
+  "ionice",
+  "timeout",
+  "time",
+  "command",
+  "stdbuf",
+  "busybox",
+  "nohup",
+  "setsid",
+])
 
-/** Intérpretes que recebem o comando real dentro de um único argumento. */
+/** Opções de invólucros que consomem o argumento seguinte. */
+const WRAPPER_OPTIONS_WITH_VALUE: Record<string, readonly string[]> = {
+  sudo: ["-u", "--user", "-g", "--group", "-p", "--prompt", "-C", "--close-from", "-r", "--role", "-t", "--type", "-U", "--other-user", "-T", "--command-timeout", "-R", "--chroot"],
+  doas: ["-u", "-C"],
+  env: ["-u", "--unset", "-C", "--chdir", "-S", "--split-string"],
+  nice: ["-n", "--adjustment"],
+  ionice: ["-c", "--class", "-n", "--classdata", "-p", "--pid", "-P", "--pgid", "-u", "--uid"],
+  timeout: ["-s", "--signal", "-k", "--kill-after"],
+  time: ["-o", "--output", "-f", "--format"],
+  stdbuf: ["-i", "--input", "-o", "--output", "-e", "--error"],
+}
+
+/** Intérpretes de shell que recebem o comando real em `-c`/`/c`/`-Command`. */
 const SHELL_WRAPPERS = new Set([
   "sh",
   "bash",
@@ -138,7 +282,6 @@ const SHELL_WRAPPERS = new Set([
   "zsh",
   "ksh",
   "fish",
-  "busybox",
   "cmd",
   "cmd.exe",
   "powershell",
@@ -146,6 +289,21 @@ const SHELL_WRAPPERS = new Set([
   "pwsh",
   "pwsh.exe",
 ])
+
+/** Runtimes que executam scripts/código (não são allowlist local livre). */
+const RUNTIME_INTERPRETERS = new Set([
+  "python",
+  "python2",
+  "python3",
+  "node",
+  "nodejs",
+  "bun",
+  "deno",
+  "ruby",
+  "perl",
+  "php",
+])
+
 
 /** Flags que apontam para um arquivo cujo conteúdo são alvos, por ferramenta. */
 const TARGET_LIST_FLAGS: Record<string, readonly string[]> = {
@@ -182,11 +340,7 @@ export function extractTargetsFromArgv(argv: readonly string[]): TargetInspectio
   const unresolved: string[] = []
   const cwd = process.cwd()
 
-  collectTargets(argv, detectTool(argv), found, unresolved, cwd)
-  // `sh -c "nmap 10.0.0.5"` esconde o comando real dentro de um argumento só.
-  for (const payload of shellPayloads(argv)) {
-    collectTargets(payload.split(/\s+/), detectTool([payload]), found, unresolved, cwd)
-  }
+  inspectCommand(argv, found, unresolved, cwd, 0)
 
   return {
     networkTargets: [...found],
@@ -197,14 +351,106 @@ export function extractTargetsFromArgv(argv: readonly string[]): TargetInspectio
 
 /** Nome do binário efetivo, ignorando invólucros como `sudo`/`timeout`. */
 export function detectTool(argv: readonly string[]): string | undefined {
-  const first = basenameOf(argv[0] ?? "")
-  if (NETWORK_TOOLS.has(first)) return first
-  if (!WRAPPER_COMMANDS.has(first)) return undefined
-  for (const token of argv.slice(1)) {
-    const candidate = basenameOf(token)
-    if (NETWORK_TOOLS.has(candidate)) return candidate
+  return detectNetworkTool(argv, 0)
+}
+
+function isNetworkToolName(name: string): boolean {
+  return NETWORK_TOOLS.has(name) || NETWORK_TOOL_PREFIXES.some((prefix) => name.startsWith(prefix))
+}
+
+interface EffectiveCommand {
+  binary: string
+  args: string[]
+}
+
+function resolveEffectiveCommand(argv: readonly string[]): EffectiveCommand | undefined {
+  let index = 0
+  for (let depth = 0; depth < 8; depth++) {
+    const token = stripQuotes(argv[index] ?? "").trim()
+    if (!token) return undefined
+    const binary = basenameOf(token)
+    if (!WRAPPER_COMMANDS.has(binary)) {
+      return { binary, args: argv.slice(index + 1) }
+    }
+    const next = nextWrapperIndex(binary, argv, index + 1)
+    if (next === undefined || next >= argv.length) return undefined
+    index = next
   }
   return undefined
+}
+
+function nextWrapperIndex(binary: string, argv: readonly string[], start: number): number | undefined {
+  if (binary === "env") return skipEnv(argv, start)
+  if (binary === "timeout") return skipTimeout(argv, start)
+  return skipWrapperOptions(binary, argv, start)
+}
+
+function skipWrapperOptions(binary: string, argv: readonly string[], start: number): number | undefined {
+  const valueFlags = WRAPPER_OPTIONS_WITH_VALUE[binary] ?? []
+  let index = start
+  while (index < argv.length) {
+    const token = stripQuotes(argv[index] ?? "").trim()
+    if (token === "--") return index + 1
+    if (!token.startsWith("-")) return index
+    if (token.includes("=")) {
+      index++
+      continue
+    }
+    if (valueFlags.includes(token)) {
+      index += 2
+      continue
+    }
+    index++
+  }
+  return undefined
+}
+
+function skipEnv(argv: readonly string[], start: number): number | undefined {
+  const valueFlags = WRAPPER_OPTIONS_WITH_VALUE.env ?? []
+  let index = start
+  while (index < argv.length) {
+    const token = stripQuotes(argv[index] ?? "").trim()
+    if (token === "--") return index + 1
+    if (token.startsWith("-")) {
+      if (token.includes("=")) {
+        index++
+        continue
+      }
+      if (valueFlags.includes(token)) {
+        index += 2
+        continue
+      }
+      index++
+      continue
+    }
+    if (token.includes("=")) {
+      index++
+      continue
+    }
+    return index
+  }
+  return undefined
+}
+
+function skipTimeout(argv: readonly string[], start: number): number | undefined {
+  const valueFlags = WRAPPER_OPTIONS_WITH_VALUE.timeout ?? []
+  let index = start
+  while (index < argv.length) {
+    const token = stripQuotes(argv[index] ?? "").trim()
+    if (token === "--") {
+      index++
+      break
+    }
+    if (!token.startsWith("-")) break
+    if (token.includes("=") || !valueFlags.includes(token)) {
+      index++
+      continue
+    }
+    index += 2
+  }
+  if (index >= argv.length) return undefined
+  // O primeiro token não-flag de `timeout` é a duração; o comando vem depois.
+  return index + 1
 }
 
 function basenameOf(value: string): string {
@@ -216,53 +462,402 @@ function stripQuotes(value: string): string {
   return value.replace(/^["'`]+|["'`]+$/g, "")
 }
 
-/** Payload de `sh -c`, `/bin/sh -c`, `powershell -Command`, `cmd /c`. */
-function shellPayloads(argv: readonly string[]): string[] {
-  if (!SHELL_WRAPPERS.has(basenameOf(argv[0] ?? ""))) return []
-  const payload: string[] = []
-  for (let index = 1; index < argv.length; index++) {
-    const token = stripQuotes(argv[index] ?? "").toLowerCase()
-    if (token === "-c" || token === "/c" || token === "-command") {
-      const rest = argv.slice(index + 1).join(" ").trim()
-      if (rest) payload.push(rest)
-      break
-    }
+/** Texto do payload de `sh -c`, `/bin/sh -c`, `bash -lc`, `cmd /c`, `powershell -Command`. */
+function shellPayloadText(args: readonly string[]): string | undefined {
+  for (let index = 0; index < args.length; index++) {
+    const raw = stripQuotes(args[index] ?? "")
+    const lowered = raw.toLowerCase()
+    const isPayloadFlag =
+      lowered === "-c" ||
+      lowered === "/c" ||
+      lowered === "-command" ||
+      /^-[a-z]*c[a-z]*$/i.test(raw)
+    if (!isPayloadFlag) continue
+    const rest = args.slice(index + 1).join(" ").trim()
+    if (rest) return rest
   }
-  return payload
+  return undefined
 }
 
-function collectTargets(
-  tokens: readonly string[],
-  tool: string | undefined,
+/** Divide um payload de shell em comandos simples, respeitando aspas. */
+function splitCommandSegments(payload: string): string[][] {
+  const segments: string[][] = []
+  let current: string[] = []
+  let token = ""
+  let quote: '"' | "'" | undefined
+  const pushToken = () => {
+    if (token.length > 0) {
+      current.push(token)
+      token = ""
+    }
+  }
+  const pushSegment = () => {
+    pushToken()
+    if (current.length > 0) {
+      segments.push(current)
+      current = []
+    }
+  }
+
+  for (let index = 0; index < payload.length; index++) {
+    const ch = payload[index]!
+    if (quote !== undefined) {
+      if (ch === quote) {
+        quote = undefined
+        continue
+      }
+      if (ch === "\\" && quote === '"' && index + 1 < payload.length) {
+        token += payload[++index]
+        continue
+      }
+      token += ch
+      continue
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch
+      continue
+    }
+    if (ch === "\\" && index + 1 < payload.length) {
+      token += payload[++index]
+      continue
+    }
+    if (ch === ";" || ch === "\n" || ch === "\r" || ch === "|") {
+      if (ch === "|" && payload[index + 1] === "|") index++
+      pushSegment()
+      continue
+    }
+    if (ch === "&" && payload[index + 1] === "&") {
+      index++
+      pushSegment()
+      continue
+    }
+    if (/\s/.test(ch)) {
+      pushToken()
+      continue
+    }
+    token += ch
+  }
+  pushSegment()
+  return segments
+}
+
+function detectNetworkTool(argv: readonly string[], depth: number): string | undefined {
+  if (depth > 4) return undefined
+  const effective = resolveEffectiveCommand(argv)
+  if (effective === undefined) return undefined
+  if (isNetworkToolName(effective.binary)) return effective.binary
+  if (SHELL_WRAPPERS.has(effective.binary)) {
+    const payload = shellPayloadText(effective.args)
+    if (payload !== undefined) {
+      for (const segment of splitCommandSegments(payload)) {
+        const tool = detectNetworkTool(segment, depth + 1)
+        if (tool !== undefined) return tool
+      }
+    }
+  }
+  return undefined
+}
+
+/** Inspeciona um comando (e payloads de shell) para extrair alvos de rede. */
+function inspectCommand(
+  argv: readonly string[],
+  found: Set<string>,
+  unresolved: string[],
+  cwd: string,
+  depth: number,
+): void {
+  if (depth > 4) {
+    unresolved.push("profundidade máxima de interpretadores")
+    return
+  }
+
+  const effective = resolveEffectiveCommand(argv)
+  if (effective !== undefined && SHELL_WRAPPERS.has(effective.binary)) {
+    const payload = shellPayloadText(effective.args)
+    if (payload !== undefined) {
+      for (const segment of splitCommandSegments(payload)) {
+        inspectCommand(segment, found, unresolved, cwd, depth + 1)
+      }
+      return
+    }
+  }
+
+  collectGenericTargets(argv.slice(1), found)
+  if (effective === undefined) return
+  if (isNetworkToolName(effective.binary)) {
+    collectToolTargets(effective.binary, effective.args, found, unresolved, cwd)
+  }
+}
+
+function collectGenericTargets(tokens: readonly string[], found: Set<string>): void {
+  for (const raw of tokens) {
+    const token = stripQuotes(raw)
+    if (!token) continue
+    const equalsAt = token.indexOf("=")
+    if (token.startsWith("-") && equalsAt > 0) {
+      addClassified(token.slice(equalsAt + 1), found)
+      continue
+    }
+    const target = classifyToken(token)
+    if (target !== undefined) found.add(target)
+  }
+}
+
+function addClassified(raw: string, found: Set<string>): void {
+  const target = classifyToken(raw)
+  if (target !== undefined) found.add(target)
+}
+
+function collectToolTargets(
+  tool: string,
+  args: readonly string[],
   found: Set<string>,
   unresolved: string[],
   cwd: string,
 ): void {
-  const listFlags = tool !== undefined ? (TARGET_LIST_FLAGS[tool] ?? []) : []
+  if (tool === "socat") {
+    collectSocatTargets(args, found)
+    return
+  }
+  if (tool === "wfuzz") {
+    collectWfuzzTargets(args, found, unresolved, cwd)
+    return
+  }
+  if (tool === "dalfox") {
+    collectDalfoxTargets(args, found, unresolved, cwd)
+    return
+  }
+  if (tool === "msfconsole") {
+    collectMsfconsoleTargets(args, found, unresolved, cwd)
+    return
+  }
+  if (tool.startsWith("impacket-")) {
+    collectImpacketTargets(args, found)
+  }
+  collectTargetListFlags(tool, args, found, unresolved, cwd)
+}
 
-  for (let index = 0; index < tokens.length; index++) {
-    const token = stripQuotes(tokens[index] ?? "")
+function collectTargetListFlags(
+  tool: string,
+  args: readonly string[],
+  found: Set<string>,
+  unresolved: string[],
+  cwd: string,
+): void {
+  const listFlags = TARGET_LIST_FLAGS[tool] ?? []
+  if (listFlags.length === 0) return
+  for (let index = 0; index < args.length; index++) {
+    const token = stripQuotes(args[index] ?? "")
     if (!token) continue
-
     const equalsAt = token.indexOf("=")
     const flagToken = equalsAt > 0 ? token.slice(0, equalsAt) : token
     const inlineValue = equalsAt > 0 ? token.slice(equalsAt + 1) : undefined
+    if (!listFlags.includes(flagToken)) continue
+    const reference = inlineValue ?? stripQuotes(args[index + 1] ?? "")
+    if (inlineValue === undefined && reference) index++
+    addTargetList(reference, cwd, found, unresolved, flagToken)
+  }
+}
 
-    if (listFlags.includes(flagToken)) {
-      const reference = inlineValue ?? stripQuotes(tokens[index + 1] ?? "")
-      if (inlineValue === undefined && reference) index++
-      if (!reference) {
-        unresolved.push(flagToken)
-        continue
+function addTargetList(
+  reference: string,
+  cwd: string,
+  found: Set<string>,
+  unresolved: string[],
+  label: string,
+): void {
+  if (!reference) {
+    unresolved.push(label)
+    return
+  }
+  const listed = readTargetList(reference, cwd)
+  if (!listed.ok) unresolved.push(reference)
+  for (const target of listed.targets) found.add(target)
+}
+
+function collectSocatTargets(args: readonly string[], found: Set<string>): void {
+  for (const raw of args) {
+    const token = stripQuotes(raw ?? "").trim()
+    if (!token || token.startsWith("-")) continue
+    const colon = token.indexOf(":")
+    if (colon <= 0) continue
+    const family = token.slice(0, colon).toUpperCase()
+    const rest = (token.slice(colon + 1).split(",")[0] ?? "").trim()
+    if (!rest) continue
+
+    if (family === "PROXY" || family.startsWith("SOCKS")) {
+      const parts = rest.split(":")
+      if (parts.length >= 3) {
+        addClassified(parts[0] ?? "", found)
+        addClassified(parts[parts.length - 2] ?? "", found)
       }
-      const listed = readTargetList(reference, cwd)
-      if (!listed.ok) unresolved.push(reference)
-      for (const listed_target of listed.targets) found.add(listed_target)
       continue
     }
 
-    const target = classifyToken(token)
-    if (target !== undefined) found.add(target)
+    if (/(LISTEN|RECV|SERVER)/.test(family)) continue
+    if (!/^(TCP|UDP|UDPLITE|SCTP|DCCP|OPENSSL|SSL)/.test(family)) continue
+    const host = socatHostFromAddress(rest)
+    if (host !== undefined) addClassified(host, found)
+  }
+}
+
+function socatHostFromAddress(rest: string): string | undefined {
+  if (rest.startsWith("[")) {
+    const bracketed = /^\[([^\]]+)\]/.exec(rest)
+    return bracketed?.[1]
+  }
+  const parts = rest.split(":")
+  if (parts.length < 2) return undefined
+  const host = parts[0]?.trim()
+  return host ? host : undefined
+}
+
+function collectWfuzzTargets(
+  args: readonly string[],
+  found: Set<string>,
+  unresolved: string[],
+  cwd: string,
+): void {
+  for (let index = 0; index < args.length; index++) {
+    const token = stripQuotes(args[index] ?? "")
+    let value: string | undefined
+    let consumesNext = false
+    if (token === "-z" || token === "--payload") {
+      value = stripQuotes(args[index + 1] ?? "")
+      consumesNext = true
+    } else if (token.startsWith("--payload=")) {
+      value = token.slice("--payload=".length)
+    } else if (token.startsWith("-z=")) {
+      value = token.slice(3)
+    }
+    if (value === undefined) continue
+    if (consumesNext) index++
+    const comma = value.indexOf(",")
+    if (comma < 0) {
+      if (value.toLowerCase() !== "file") continue
+      unresolved.push(value)
+      continue
+    }
+    const kind = value.slice(0, comma).toLowerCase()
+    if (kind !== "file") continue
+    const pathValue = value.slice(comma + 1).split(",")[0] ?? ""
+    addTargetList(pathValue, cwd, found, unresolved, value)
+  }
+}
+
+function collectDalfoxTargets(
+  args: readonly string[],
+  found: Set<string>,
+  unresolved: string[],
+  cwd: string,
+): void {
+  let fileModeAt = -1
+  for (let index = 0; index < args.length; index++) {
+    const token = stripQuotes(args[index] ?? "")
+    const lower = token.toLowerCase()
+    if (lower === "file") {
+      fileModeAt = index
+      continue
+    }
+    if (lower === "--input-type=file" || lower === "-i=file") {
+      fileModeAt = index
+      continue
+    }
+    if (
+      (token === "-i" || token === "--input-type") &&
+      stripQuotes(args[index + 1] ?? "").toLowerCase() === "file"
+    ) {
+      fileModeAt = index + 1
+      index++
+    }
+  }
+  if (fileModeAt < 0) return
+  const tail = args.slice(fileModeAt + 1)
+  const pathToken = tail
+    .map((raw) => stripQuotes(raw ?? ""))
+    .find((token) => token.length > 0 && !token.startsWith("-"))
+  if (pathToken === undefined) {
+    unresolved.push("file")
+    return
+  }
+  addTargetList(pathToken, cwd, found, unresolved, "file")
+}
+
+function collectMsfconsoleTargets(
+  args: readonly string[],
+  found: Set<string>,
+  unresolved: string[],
+  cwd: string,
+): void {
+  for (let index = 0; index < args.length; index++) {
+    const token = stripQuotes(args[index] ?? "")
+    let command: string | undefined
+    if (token === "-x" || token === "--execute-command") {
+      command = stripQuotes(args[index + 1] ?? "")
+      index++
+    } else if (token.startsWith("--execute-command=")) {
+      command = stripQuotes(token.slice("--execute-command=".length))
+    } else if (token.startsWith("-x=")) {
+      command = stripQuotes(token.slice(3))
+    }
+    if (command !== undefined) {
+      extractMsfHostsFromText(command, found, unresolved, cwd)
+      continue
+    }
+
+    let resource: string | undefined
+    if (token === "-r" || token === "--resource") {
+      resource = stripQuotes(args[index + 1] ?? "")
+      index++
+    } else if (token.startsWith("--resource=")) {
+      resource = stripQuotes(token.slice("--resource=".length))
+    } else if (token.startsWith("-r=")) {
+      resource = stripQuotes(token.slice(3))
+    }
+    if (resource === undefined) continue
+    if (!resource || resource === "-") {
+      unresolved.push("-r")
+      continue
+    }
+    const text = readTextFile(resource, cwd)
+    if (text === undefined) {
+      unresolved.push(resource)
+      continue
+    }
+    extractMsfHostsFromText(text, found, unresolved, cwd)
+  }
+}
+
+function extractMsfHostsFromText(
+  text: string,
+  found: Set<string>,
+  unresolved: string[],
+  cwd: string,
+): void {
+  for (const statement of text.split(/[\n\r;]+/)) {
+    const normalized = statement.trim()
+    if (!normalized) continue
+    const match = /(?:^|\s)RHOSTS?(?:\s*=\s*|\s+)(.+)$/i.exec(normalized)
+    if (!match) continue
+    const rawValue = stripQuotes((match[1] ?? "").trim())
+    for (const item of rawValue.split(/[\s,]+/)) {
+      const value = stripQuotes(item)
+      if (!value) continue
+      if (value.toLowerCase().startsWith("file:")) {
+        addTargetList(value.slice(5), cwd, found, unresolved, value)
+        continue
+      }
+      addClassified(value, found)
+    }
+  }
+}
+
+function collectImpacketTargets(args: readonly string[], found: Set<string>): void {
+  for (const raw of args) {
+    const token = stripQuotes(raw ?? "").trim()
+    if (!token || token.startsWith("-") || !token.includes("@")) continue
+    const hostPart = token.slice(token.lastIndexOf("@") + 1)
+    addClassified(hostPart, found)
   }
 }
 
@@ -370,27 +965,32 @@ function parseOctet(part: string): number | undefined {
   return undefined
 }
 
-/** Lê um arquivo de lista de alvos (`-iL`, `-l`, `-r`) sem estourar memória. */
-function readTargetList(reference: string, cwd: string): { targets: string[]; ok: boolean } {
+function readTextFile(reference: string, cwd: string): string | undefined {
   const resolved = path.isAbsolute(reference) ? reference : path.resolve(cwd, reference)
   try {
     const stat = statSync(resolved, { throwIfNoEntry: false })
-    if (!stat || !stat.isFile() || stat.size > MAX_TARGET_LIST_BYTES) return { targets: [], ok: false }
-
-    const lines = readFileSync(resolved, "utf8").split(/\r?\n/).slice(0, MAX_TARGET_LIST_LINES)
-    const targets: string[] = []
-    for (const line of lines) {
-      const text = line.trim()
-      if (!text || text.startsWith("#")) continue
-      // Arquivo de requisição HTTP (sqlmap -r): o alvo está no Host.
-      const hostHeader = /^host\s*:\s*(\S+)/i.exec(text)
-      const target = classifyToken(hostHeader ? hostHeader[1]! : text)
-      if (target !== undefined) targets.push(target)
-    }
-    return { targets, ok: true }
+    if (!stat || !stat.isFile() || stat.size > MAX_TARGET_LIST_BYTES) return undefined
+    return readFileSync(resolved, "utf8")
   } catch {
-    return { targets: [], ok: false }
+    return undefined
   }
+}
+
+/** Lê um arquivo de lista de alvos (`-iL`, `-l`, `-r`) sem estourar memória. */
+function readTargetList(reference: string, cwd: string): { targets: string[]; ok: boolean } {
+  const content = readTextFile(reference, cwd)
+  if (content === undefined) return { targets: [], ok: false }
+  const lines = content.split(/\r?\n/).slice(0, MAX_TARGET_LIST_LINES)
+  const targets: string[] = []
+  for (const line of lines) {
+    const text = line.trim()
+    if (!text || text.startsWith("#")) continue
+    // Arquivo de requisição HTTP (sqlmap -r): o alvo está no Host.
+    const hostHeader = /^host\s*:\s*(\S+)/i.exec(text)
+    const target = classifyToken(hostHeader ? hostHeader[1]! : text)
+    if (target !== undefined) targets.push(target)
+  }
+  return { targets, ok: true }
 }
 
 function formatCommand(argv: readonly string[]): string {
@@ -412,6 +1012,55 @@ function blockedResult(command: string, reason: string, startedAt: number): Guar
     durationMs: Date.now() - startedAt,
     timedOut: false,
   }
+}
+
+function isPureInformational(args: readonly string[]): boolean {
+  const tokens = args.map((token) => stripQuotes(token)).filter(Boolean)
+  return (
+    tokens.length > 0 &&
+    tokens.every((token) => token.startsWith("-")) &&
+    tokens.some((token) => INFORMATIONAL_FLAGS.has(token))
+  )
+}
+
+/**
+ * Falha fechada de allowlist e interpretadores.
+ *
+ * - Binário fora de LOCAL_TOOLS/NETWORK_TOOLS/INTERPRETERS é recusado.
+ * - Interpretador com arquivo de script (ou código/args arbitrários) é recusado
+ *   porque o guard não inspeciona o conteúdo; `sh -c` continua inspecionado
+ *   recursivamente com o mesmo tratamento de alvos.
+ */
+function validateInvocation(argv: readonly string[], depth = 0): string | undefined {
+  if (depth > 4) {
+    return "Interpretadores aninhados em profundidade excessiva; execução recusada (fail-closed)."
+  }
+  const effective = resolveEffectiveCommand(argv)
+  if (effective === undefined) {
+    return "Binário não identificado após os invólucros; execução recusada (fora da allowlist local)."
+  }
+
+  if (SHELL_WRAPPERS.has(effective.binary)) {
+    const payload = shellPayloadText(effective.args)
+    if (payload !== undefined) {
+      for (const segment of splitCommandSegments(payload)) {
+        const reason = validateInvocation(segment, depth + 1)
+        if (reason !== undefined) return reason
+      }
+      return undefined
+    }
+    if (isPureInformational(effective.args)) return undefined
+    return `Interpretador "${effective.binary}" com arquivo de script não é inspecionável; execução recusada (fail-closed). Use ${effective.binary} -c <comando> para inspeção de alvos ou declare o alvo numa ferramenta de rede reconhecida.`
+  }
+
+  if (RUNTIME_INTERPRETERS.has(effective.binary)) {
+    if (isPureInformational(effective.args)) return undefined
+    return `Interpretador "${effective.binary}" executa script/código sem inspeção de escopo; execução recusada (fail-closed).`
+  }
+
+  if (isNetworkToolName(effective.binary) || LOCAL_TOOLS.has(effective.binary)) return undefined
+
+  return `Binário "${effective.binary}" não está na allowlist local conhecida nem é ferramenta de rede reconhecida; execução recusada (fail-closed).`
 }
 
 /**
@@ -483,8 +1132,7 @@ export function runGuardedNative(options: GuardedRunOptions): GuardedRunResult {
   // seja objeto estruturado, e usar a string aqui faria o escopo não ver alvo
   // nenhum e liberar a execução (falha silenciosa, o oposto do objetivo).
   const targets = extractTargetsFromArgv(argv)
-  const networkTool =
-    detectTool(argv) ?? shellPayloads(argv).map((payload) => detectTool([payload])).find((tool) => tool !== undefined)
+  const networkTool = detectNetworkTool(argv, 0)
   const informational = argv.some((token) => INFORMATIONAL_FLAGS.has(stripQuotes(token)))
   const unverifiable = describeUnverifiableTargets(
     networkTool,
@@ -500,6 +1148,12 @@ export function runGuardedNative(options: GuardedRunOptions): GuardedRunResult {
     return blockedResult(command, verdict.reason ?? "Alvo fora do escopo autorizado.", startedAt)
   }
 
+  // --- 1b. Allowlist e interpretadores, antes de qualquer spawn ---
+  const invocationBlock = validateInvocation(argv)
+  if (invocationBlock !== undefined) {
+    return blockedResult(command, invocationBlock, startedAt)
+  }
+
   // --- 2. Execução nativa ---
   const res = spawnSync(bin, args, {
     cwd: cwd ?? process.cwd(),
@@ -507,6 +1161,7 @@ export function runGuardedNative(options: GuardedRunOptions): GuardedRunResult {
     timeout: timeoutMs,
     // Sem shell: evita que metacaracteres do argumento virem comandos.
     shell: false,
+    env: options.env ?? process.env,
     maxBuffer: 64 * 1024 * 1024,
   })
 
