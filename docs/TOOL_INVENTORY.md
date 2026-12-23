@@ -40,3 +40,18 @@ para registrar *o que o CyberLab espera encontrar* e *por que não pode empacota
 ## 3. Localização dos Manifestos Individuais
 
 Os manifestos JSON por componente residem em `vendor/manifests/<tool-id>.json` e são validados automaticamente por `script/check-cyberlab-licenses.ts` contra o schema `ToolComponentManifest` (`cyberlab/config/tool-manifest.ts`).
+
+---
+
+## 4. Catálogo vivo e parsers (22/12/2026)
+
+A tabela acima registra expectativa e licença; **presença real** quem diz é
+o catálogo vivo (`cyberlab/tools/inventory.ts`): lista curada por categoria
+detectada no PATH do operador, com versão e quebra (symlink/permissão),
+sem scan nem tráfego. Presença não é capacidade exercitada — capacidade só
+conta com skill ligada e registro de uso.
+
+Saída de nmap (XML), nuclei (JSONL) e ffuf (JSON) tem parser estruturado
+(`cyberlab/tools/parsers.ts`): resumo derivado e marcado como tal para o
+agente; a saída crua continua custodiada integral na evidência.
+Sessões interativas: `cyberlab/tools/tmux-session.ts` + `docs/TMUX_SESSOES.md`.
